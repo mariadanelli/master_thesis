@@ -9,7 +9,7 @@ from qiskit.quantum_info import Pauli, SparsePauliOp, Clifford
 import math
 from scipy.linalg import null_space
 from fractions import Fraction
-
+from p_crit_SDP import find_p_crit_sdp
 
 
 
@@ -18,7 +18,8 @@ state1 = np.array([[0], [1]],  dtype=complex)
 
 state00 = np.kron(state0, state0)
 state11 = np.kron(state1, state1)
-pi = (1 / np.sqrt(2)) * (state00 + np.exp(1j * np.pi / 4) * state11) #the resourcefull state pi/4
+theta=np.pi/4
+pi = (1 / np.sqrt(2)) * (state00 + np.exp(1j *theta) * state11) #the resourcefull state pi/4
 
 class sin_prob_dist(rv_continuous): #inherits the methods of the standard class "rv_continuous"
     def _pdf(self, theta):
@@ -51,9 +52,9 @@ def haar_random_unitary():
 
 
 
-l=10**3
+l=10**5
 
-sigma= np.zeros((l, 4,4),dtype=complex) #here we will store the l separable states, each one is a 4x4 matrix
+sep= np.zeros((l, 4,4),dtype=complex) #here we will store the l separable states, each one is a 4x4 matrix
 
 for i in range (l):
     psi= haar_random_unitary()@state0
@@ -61,20 +62,18 @@ for i in range (l):
     phi= haar_random_unitary()@state0
 
     xi= np.kron(psi,phi) #two qubit separable state is just the tensor product of the single qubits
-    sigma[i]= xi@xi.T.conj() 
+    sep[i]= xi@xi.T.conj() 
 
 
 tol=1e-7
 
-def R(p,rho):
-    rho= p* pi@pi.T.conj()+(1 - p)* rho #let's build a mixture, dipending on p, of a state with the state pi/4
-    return compute_robustness(rho)-tol #we need to make the function negative in order to make the algorithm work, then be aware that we are actually finding the point where R= tol we cannot go smaller then 1e-8 for numerics
+sigma= create_stab()    #list of 60 stabilizers
+
+
+with open("risultati_p_crit.txt", "w") as f: #calculate and save p_critical
+    for i in range(l):
+        res = find_p_crit_sdp(pi, sep[i], sigma)
+        print('sep', i, "p_crit", res)
+        f.write(f"sep {i} p_crit {res}\n")
     
-
-
-for i in range (l):
-    p_crit = brentq(R, 0.0, 1.0, xtol=1e-8,args=(sigma[i],))
-    if(p_crit>tol*100):
-        print(i, 'attenzione non alla frontiera', p_crit)
-    print('σ[',i,'] =', p_crit)   #finds the p for which R=0
-
+            
